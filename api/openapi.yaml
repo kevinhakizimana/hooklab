@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: HookLab API
+  version: 0.1.0-alpha
+  description: Webhook endpoint management, event capture, replay, request simulation, and HMAC tooling.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT or scoped API key
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+    Event:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        endpointId: { type: string, format: uuid }
+        method: { type: string }
+        url: { type: string }
+        headers: { type: object }
+        query: { type: object }
+        body: { type: string, description: Raw request body represented as base64 in JSON }
+        contentType: { type: string }
+        sourceIp: { type: string }
+        receivedAt: { type: string, format: date-time }
+        size: { type: integer }
+        responseStatus: { type: integer }
+        processingMs: { type: integer }
+paths:
+  /health:
+    get:
+      security: []
+      responses:
+        '200': { description: Service health }
+  /api/v1/auth/register:
+    post:
+      security: []
+      summary: Create an account and initial workspace
+      responses:
+        '201': { description: Account created; returns one short-lived access token }
+  /api/v1/auth/login:
+    post:
+      security: []
+      summary: Start a short-lived session
+      responses:
+        '200': { description: Session created }
+  /api/v1/workspaces:
+    get:
+      summary: List current user's workspaces
+      responses:
+        '200': { description: Workspaces }
+    post:
+      summary: Create a workspace
+      responses:
+        '201': { description: Workspace created }
+  /api/v1/workspaces/{workspace}/projects:
+    parameters:
+      - { name: workspace, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      responses:
+        '200': { description: Projects }
+    post:
+      responses:
+        '201': { description: Project created }
+  /api/v1/projects/{project}/endpoints:
+    parameters:
+      - { name: project, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      responses:
+        '200': { description: Endpoint list; secrets are never returned }
+    post:
+      responses:
+        '201': { description: Endpoint and one-time secret URL }
+  /ingest/{endpoint}/{token}:
+    parameters:
+      - { name: endpoint, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: token, in: path, required: true, schema: { type: string } }
+    post:
+      security: []
+      summary: Receive a webhook, persist its raw payload, and return the configured simulated response
+      responses:
+        '200': { description: Configured endpoint response (status can vary) }
+        '413': { description: Request exceeded the 2 MiB body limit }
+  /api/v1/endpoints/{endpoint}/events:
+    parameters:
+      - { name: endpoint, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      responses:
+        '200': { description: Paged and filterable captured events }
+    delete:
+      responses:
+        '204': { description: Events removed }
+  /api/v1/endpoints/{endpoint}/events/stream:
+    get:
+      responses:
+        '200': { description: Server-sent stream of new webhook events }
+  /api/v1/events/{event}/replay:
+    post:
+      responses:
+        '200': { description: Replay response; destination must be supplied and public }
+  /api/v1/request/send:
+    post:
+      responses:
+        '200': { description: Request-builder result }
+  /api/v1/signatures/generate:
+    post:
+      responses:
+        '200': { description: Timestamped HMAC signature }
+  /api/v1/signatures/verify:
+    post:
+      responses:
+        '200': { description: Signature verification result }
